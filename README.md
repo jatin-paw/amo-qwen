@@ -25,6 +25,12 @@ The dashboard's **Labs → Setup guide** shows what is ready and how each type o
 - Phone videos stored sideways (with a rotation flag) are turned upright.
 - `python3 -m unittest discover -s tests` checks the scene logic (no ffmpeg needed).
 
+## Sound
+- Music beds (temple, calm, cinematic, upbeat) and effects (whoosh, bell, pop) are **made by the engine itself** (`tools/sounds.py`, numpy only): they are original, nothing is downloaded and there is no licence to worry about. The same name and length always give the same sound.
+- `tools/mix.py` brings the voice to a steady loudness (about -15 LUFS), lays the music under it so it gets quieter while the voice speaks, puts soft effects on the scene changes, and keeps the peaks below -1.5 dBFS. Without music and effects the voice goes through untouched.
+- A job can also bring its own track (a Drive share link, repeated to fit and faded). Only use music you own or may use; it is used for that video only and is not kept.
+- `python3 tools/sounds.py --previews <folder>` writes every bed and effect as an mp3 (the dashboard's Sound page plays these).
+
 ## Notes
 - This repository is public, so nothing private may be committed here. The workflows never write results into it.
 - Free servers have no graphics card: only small models run (Qwen3-8B, Whisper, NLLB). The first run downloads the models (a few GB, cached after).
