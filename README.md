@@ -6,7 +6,7 @@ It holds **code only**. Scripts, pictures, voice-overs and finished videos are n
 ## What it can do (three workflows)
 | Workflow | Started by | What it does |
 |---|---|---|
-| **Make a video from a PAW job** (`video.yml`) | Labs → Video jobs → Run | Script or voice-over + a Drive folder of pictures -> a 9:16 video in the series format (hook, intro card, story, follow card, episode badge, captions or subtitles, logo, palette). Optional `.srt`. |
+| **Make a video from a PAW job** (`video.yml`) | Labs → Video jobs → Make plan, then Run | Script or voice-over + a Drive folder of pictures **and clips** -> a 9:16 video in the series format (hook, intro card, story, follow card, episode badge, captions or subtitles, logo, palette). **Plan mode** first makes the voice, one scene per sentence and a small preview of every picture and clip, so the team can put pictures and clips on scenes, change their speed and start point, and approve; the build then follows the approved plan exactly. Optional `.srt`. |
 | **Draft a script** (`draft.yml`) | Labs → Video jobs → Write a first draft | Qwen3-8B (free, open source, runs on the server) writes English from the topic and the closest old scripts; NLLB translates it to Gujarati or Hindi; the environment's name fixes are applied. |
 | **Cut clips from a PAW job** (`clip.yml`) | Labs → Video jobs → "Cut short clips…" | A long video or trailer -> several 9:16 clips cut on sentence boundaries, Qwen picks the best by number, subtitles burned in (optional `.srt`). |
 
@@ -18,6 +18,12 @@ It holds **code only**. Scripts, pictures, voice-overs and finished videos are n
 5. Start a first job from **Labs → Video jobs**.
 
 The dashboard's **Labs → Setup guide** shows what is ready and how each type of environment works.
+
+## Pictures and clips
+- A job's Drive folder (shared as "anyone with the link") may hold JPG, PNG, WebP and MP4, MOV, WebM or MKV files, read in natural file-name order (`2` before `10`), up to 60 files. A video over 700 MB is skipped and the run says so.
+- Without a plan, the pictures and clips are put on the scenes in sequence; a clip used by several scenes moves on through itself. Footage that is shorter than its scene loops from the point the team chose, not from the start of the file.
+- Phone videos stored sideways (with a rotation flag) are turned upright.
+- `python3 -m unittest discover -s tests` checks the scene logic (no ffmpeg needed).
 
 ## Notes
 - This repository is public, so nothing private may be committed here. The workflows never write results into it.
