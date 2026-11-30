@@ -10,6 +10,8 @@ It holds **code only**. Scripts, pictures, voice-overs and finished videos are n
 | **Draft a script** (`draft.yml`) | Labs → Video jobs → Write a first draft | Qwen3-8B (free, open source, runs on the server) writes English from the topic and the closest old scripts; NLLB translates it to Gujarati or Hindi; the environment's name fixes are applied. |
 | **Cut clips from a PAW job** (`clip.yml`) | Labs → Video jobs → "Cut short clips…" | A long video or trailer -> several 9:16 clips cut on sentence boundaries, Qwen picks the best by number, subtitles burned in (optional `.srt`). |
 
+| **Analyze a reference video** (`analyze.yml`) | Labs → Video jobs → "Understand a reference video" | A video link -> a report of what is **said** (Whisper, with times), what is **written** on screen (Tesseract: Gujarati, Hindi, English and more), and optionally what is **shown** (Florence-2 in ComfyUI: slower, can invent details), all also in English (NLLB-200). The report is shown in the dashboard and saved to Drive as a `.md` file; the transcript can be added to the Memory with one button. Only the first 5 minutes are looked at. |
+
 ## Setup (once)
 1. Keep this repo's files as they are (`tools/` and `.github/workflows/`). Nothing needs to be installed or configured here, and no secrets are needed.
 2. In the PAW dashboard: **Labs → Settings**, paste a fine-grained GitHub token limited to this repository with **Actions: read and write** and **Contents: read and write**, then press **Test connection**.
