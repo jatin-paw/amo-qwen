@@ -375,6 +375,27 @@ def previews(src, dur, cuts, out_dir, send, most=24, pad=3.0, cap=1_900_000):
     return out
 
 
+def trailer_previews(src, versions, out_dir, send, most=6, cap=2_300_000, longest=100):
+    """A small rough video of each proposed trailer version: its moments joined in order (240p, mono). `send(k, b64)` hands one to PAW. Returns [{k, sig}] where sig names the moments the preview was made from (start-end in hundredths of a second),
+    so the board can say when the team has changed the version since. Never fatal."""
+    import base64
+    os.makedirs(out_dir, exist_ok=True)
+    out = []
+    for k, v in enumerate(versions[:most], 1):
+        steps = v.get('steps') or []
+        if not steps or sum(float(s['end']) - float(s['start']) for s in steps) > longest: continue
+        f = f'{out_dir}/tv{k}.mp4'
+        try:
+            parts = ''.join(f"[0:v]trim=start={float(s['start']):.2f}:end={float(s['end']):.2f},setpts=PTS-STARTPTS,scale=-2:240,fps=15[v{i}];[0:a]atrim=start={float(s['start']):.2f}:end={float(s['end']):.2f},asetpts=PTS-STARTPTS,aresample=22050,aformat=channel_layouts=mono[a{i}];" for i, s in enumerate(steps))
+            join = ''.join(f'[v{i}][a{i}]' for i in range(len(steps))) + f'concat=n={len(steps)}:v=1:a=1[v][a]'
+            sh(['ffmpeg', '-v', 'error', '-y', '-i', src, '-filter_complex', parts + join, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '35', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '24k', '-movflags', '+faststart', f])
+            if os.path.getsize(f) > cap: print(f'Trailer preview {k} is too big: skipped', flush=True); continue
+            send(k, base64.b64encode(open(f, 'rb').read()).decode()); out.append({'k': k, 'sig': '|'.join(f"{int(round(float(s['start']) * 100))}-{int(round(float(s['end']) * 100))}" for s in steps)})
+        except Exception as e:
+            print(f'No trailer preview {k}: {str(e)[:120]}', flush=True)
+    return out
+
+
 def propose(lines, src, dur, cfg, lang, no_llm, P, ctx=None):
     """Understand the video: the best moments as cuts (start, end, title, hook, why, text, on). The chosen engine picks (Claude through PAW, or Qwen here); a scoring rule fills in when it cannot.
     The first `count` are switched on; a few spares come back switched off so the team can swap one in."""
@@ -457,6 +478,9 @@ def main():
             if body.get('cuts'):
                 pv = previews(src, dur, body['cuts'], f'{W}/previews', lambda k, a0, b0, d: post(a.paw, '/api/labs/runner/preview', {'job_id': a.job, 'token': a.token, 'k': k, 'from': a0, 'to': b0, 'data': d}, timeout=180))
                 if pv: body['previews'] = pv; P(f'Preview videos made: {len(pv)}')
+            if body.get('versions'):
+                tp = trailer_previews(src, body['versions'], f'{W}/tpreviews', lambda k, d: post(a.paw, '/api/labs/runner/preview', {'job_id': a.job, 'token': a.token, 'trailer': True, 'k': k, 'data': d}, timeout=180))
+                if tp: body['trailer_previews'] = tp; P(f'Trailer preview videos made: {len(tp)}')
             fs, fr = frames(src, dur, f'{W}/frames')
             if fr: body['frames'] = {'step': fs, 'items': fr}; P(f'Film strip made: {len(fr)} pictures')
             post(a.paw, '/api/labs/runner/cuts', body)
