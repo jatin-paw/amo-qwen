@@ -340,6 +340,21 @@ def render_trailer(src, v, cfg, out, fontsdir, whisper, windows, P, full=None):
     return mapped
 
 
+def frames(src, dur, out_dir, most=80):
+    """A film strip for the team: one small JPEG every `step` seconds (at most `most`), returned as (step, [base64, ...]). Never fatal: no frames just means no pictures on the board."""
+    import base64, glob, math
+    try:
+        step = max(4, int(math.ceil(dur / most)))
+        os.makedirs(out_dir, exist_ok=True)
+        sh(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vf', f'fps=1/{step},scale=192:-2', '-q:v', '8', '-frames:v', str(most + 1), f'{out_dir}/f-%03d.jpg'])
+        files = sorted(glob.glob(f'{out_dir}/f-*.jpg'))
+        out = [base64.b64encode(open(f, 'rb').read()).decode() for f in files]
+        while out and sum(len(x) for x in out) > 1_300_000: step *= 2; out = out[::2]          # keep the hand-in small
+        return step, out
+    except Exception as e:
+        print(f'No film strip: {str(e)[:120]}', flush=True); return 0, []
+
+
 def propose(lines, src, dur, cfg, lang, no_llm, P, ctx=None):
     """Understand the video: the best moments as cuts (start, end, title, hook, why, text, on). The chosen engine picks (Claude through PAW, or Qwen here); a scoring rule fills in when it cannot.
     The first `count` are switched on; a few spares come back switched off so the team can swap one in."""
@@ -419,6 +434,8 @@ def main():
                     if not both: raise
                     problems.append(str(e)); P(f'No trailers: {str(e)[:120]}')
             if not body.get('cuts') and not body.get('versions'): raise RuntimeError(problems[0] if problems else 'Nothing could be proposed from this video.')
+            fs, fr = frames(src, dur, f'{W}/frames')
+            if fr: body['frames'] = {'step': fs, 'items': fr}; P(f'Film strip made: {len(fr)} pictures')
             post(a.paw, '/api/labs/runner/cuts', body)
             print(f"Done: {len(body.get('cuts', []))} cuts and {len(body.get('versions', []))} trailer versions handed in for checking."); return
 
