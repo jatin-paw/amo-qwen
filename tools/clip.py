@@ -355,6 +355,26 @@ def frames(src, dur, out_dir, most=80):
         print(f'No film strip: {str(e)[:120]}', flush=True); return 0, []
 
 
+def previews(src, dur, cuts, out_dir, send, most=24, pad=3.0, cap=1_900_000):
+    """A small rough video of each proposed clip (and its spares) with `pad` seconds around it, for the team to watch on the cuts board before anything is rendered.
+    240p, 15 fps, mono, a few KB a second. `send(k, a, b, b64)` hands one to PAW. Returns [{k, from, to}] for the ones that were sent. Never fatal."""
+    import base64
+    os.makedirs(out_dir, exist_ok=True)
+    out = []
+    for k, c in enumerate(cuts[:most], 1):
+        a, b = max(0.0, c['start'] - pad), min(dur, c['end'] + pad)
+        if b - a < 2 or b - a > 75: continue
+        f = f'{out_dir}/pv{k}.mp4'
+        try:
+            sh(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a:.2f}', '-to', f'{b:.2f}', '-i', src, '-vf', 'scale=-2:240,fps=15', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '35', '-pix_fmt', 'yuv420p',
+                '-c:a', 'aac', '-b:a', '24k', '-ac', '1', '-ar', '22050', '-movflags', '+faststart', f])
+            if os.path.getsize(f) > cap: print(f'Preview {k} is too big ({os.path.getsize(f)} bytes): skipped', flush=True); continue
+            send(k, round(a, 2), round(b, 2), base64.b64encode(open(f, 'rb').read()).decode()); out.append({'k': k, 'from': round(a, 2), 'to': round(b, 2)})
+        except Exception as e:
+            print(f'No preview {k}: {str(e)[:120]}', flush=True)
+    return out
+
+
 def propose(lines, src, dur, cfg, lang, no_llm, P, ctx=None):
     """Understand the video: the best moments as cuts (start, end, title, hook, why, text, on). The chosen engine picks (Claude through PAW, or Qwen here); a scoring rule fills in when it cannot.
     The first `count` are switched on; a few spares come back switched off so the team can swap one in."""
@@ -434,6 +454,9 @@ def main():
                     if not both: raise
                     problems.append(str(e)); P(f'No trailers: {str(e)[:120]}')
             if not body.get('cuts') and not body.get('versions'): raise RuntimeError(problems[0] if problems else 'Nothing could be proposed from this video.')
+            if body.get('cuts'):
+                pv = previews(src, dur, body['cuts'], f'{W}/previews', lambda k, a0, b0, d: post(a.paw, '/api/labs/runner/preview', {'job_id': a.job, 'token': a.token, 'k': k, 'from': a0, 'to': b0, 'data': d}, timeout=180))
+                if pv: body['previews'] = pv; P(f'Preview videos made: {len(pv)}')
             fs, fr = frames(src, dur, f'{W}/frames')
             if fr: body['frames'] = {'step': fs, 'items': fr}; P(f'Film strip made: {len(fr)} pictures')
             post(a.paw, '/api/labs/runner/cuts', body)
