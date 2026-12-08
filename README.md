@@ -33,6 +33,11 @@ The dashboard's **Labs → Setup guide** shows what is ready and how each type o
 - A job can also bring its own track (a Drive share link, repeated to fit and faded). Only use music you own or may use; it is used for that video only and is not kept.
 - `python3 tools/sounds.py --previews <folder>` writes every bed and effect as an mp3 (the dashboard's Sound page plays these).
 
+## Pictures for a "From a headline" job
+- Workflow `images.yml` ("Draw the pictures of a PAW job") installs ComfyUI (CPU) and a small Stable Diffusion 1.5 model (about 2 GB, cached after the first run), then `tools/images.py` draws only the pictures PAW says are waiting, one by one, and sends each back to PAW as a small JPEG. Nothing is kept here.
+- It is free but slow: expect minutes per picture on the free server. The run stops after about three hours.
+- The prompts come from PAW (written free from the script, or by Claude); the team approves, rejects or redraws every picture in the Labs.
+
 ## Notes
 - This repository is public, so nothing private may be committed here. The workflows never write results into it.
 - Free servers have no graphics card: only small models run (Qwen3-8B, Whisper, NLLB). The first run downloads the models (a few GB, cached after).

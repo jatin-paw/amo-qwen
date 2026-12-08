@@ -1,0 +1,47 @@
+# Draw the pictures of a PAW "From a headline" job with ComfyUI (CPU only, free, slow: a few minutes per picture), one at a time, each handed back to PAW as a small JPEG.
+# Started from the PAW dashboard with only the job id and a one-time token: the prompts are fetched from PAW and nothing is saved in this repository.
+name: Draw the pictures of a PAW job
+run-name: Pictures for job ${{ github.event.inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: { description: 'PAW job id', required: true }
+      token: { description: 'One-time token from PAW', required: true }
+      paw_url: { description: 'PAW address', required: true }
+permissions:
+  contents: read
+concurrency: picture-job
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install ComfyUI (CPU build of PyTorch)
+        run: |
+          echo "::add-mask::${{ github.event.inputs.token }}"
+          git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r ComfyUI/requirements.txt
+      - name: Remember the model between runs
+        uses: actions/cache@v4
+        with: { path: ComfyUI/models/checkpoints, key: sd15-fp16-v1 }
+      - name: Get a small model (about 2 GB, once)
+        run: |
+          f=ComfyUI/models/checkpoints/v1-5-pruned-emaonly-fp16.safetensors
+          [ -s "$f" ] || curl -fL --retry 3 -o "$f" https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors
+      - name: Start ComfyUI
+        run: |
+          cd ComfyUI && nohup python main.py --cpu --listen 127.0.0.1 > ../comfy.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8188/system_stats >/dev/null && break; sleep 3; done
+      - name: Draw the waiting pictures
+        env:
+          JOB_ID: ${{ github.event.inputs.job_id }}
+          JOB_TOKEN: ${{ github.event.inputs.token }}
+          PAW_URL: ${{ github.event.inputs.paw_url }}
+        run: python3 tools/images.py --job "$JOB_ID" --token "$JOB_TOKEN" --paw "$PAW_URL"
+      - name: Log if it failed
+        if: failure()
+        run: tail -40 comfy.log
